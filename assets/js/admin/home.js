@@ -74,6 +74,9 @@
     });
     add(cards, A.ui.card('국제교류 의향 회신', intlBox, '신청·문의 화면의 국제교류 탭에서 보낸 학교·팀 소개와 희망하는 교류입니다.'));
 
+    // 관리자 공지사항: 메뉴 옆의 새 글 숫자를 맞추려고 따로 읽습니다. 못 읽어도(보안 규칙이 옛것일 때) 대시보드는 그대로 열립니다.
+    A.store.load('staffNotices').then(function () { if (A.user === user) A.refreshNav(); }, function () { /* 메뉴의 숫자만 나오지 않습니다 */ });
+
     // 사이트에 올라가 있는 내용 (assets/js/data.js)
     var D = window.KYLA_DATA || {}, site = el('dl', 'adm-kv');
     var kv = function (k, v) { add(site, add(el('div'), el('dt', '', k), el('dd', '', v))); };

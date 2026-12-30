@@ -3,7 +3,7 @@
    로그인, Firestore 와 주고받기, 화면 전환, 그리고 각 화면이 함께 쓰는 부품(표, 수정 창, 막대 그림, 내려받기).
 
    - 화면 하나는 파일 하나입니다: home.js(대시보드), members.js(회원), inquiries.js(문의), matches.js(시합 관리),
-     eoi.js(참가 의향 회신), admins.js(관리자).
+     eoi.js(참가 의향 회신), intl.js(국제교류 의향 회신), notices.js(관리자 공지사항), admins.js(관리자).
      각 파일이 KYLA_ADMIN.section({...}) 으로 자기를 등록하고, start.js 가 마지막에 시작시킵니다.
    - 누가 무엇을 할 수 있는지는 Firebase 보안 규칙(tools/firestore.rules)이 정합니다. 이 화면의 확인은 안내용입니다.
    - 관리자 이메일은 Firestore 의 admins 컬렉션에만 있습니다. 저장소의 어떤 파일에도 적지 않습니다.
@@ -215,7 +215,7 @@
   };
 
   /* ---------- 읽어 온 자료 보관 (화면을 오갈 때 다시 읽지 않게) ---------- */
-  var ORDER = { eoiReplies: ['submittedAt', true], intlReplies: ['submittedAt', true], members: ['createdAt', true], inquiries: ['createdAt', true], matches: ['createdAt', true], matchPosts: ['createdAt', true], admins: null, memberNotes: null, memberExits: ['leftAt', true] };
+  var ORDER = { eoiReplies: ['submittedAt', true], intlReplies: ['submittedAt', true], members: ['createdAt', true], inquiries: ['createdAt', true], matches: ['createdAt', true], matchPosts: ['createdAt', true], admins: null, memberNotes: null, memberExits: ['leftAt', true], staffNotices: ['createdAt', true] };
   var cache = {};
   A.store.load = function (col, force) {
     var c = cache[col];

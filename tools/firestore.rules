@@ -22,6 +22,8 @@ rules_version = '2';
 //   memberExits/{uid} 탈퇴 기록. 회원이 스스로 탈퇴할 때 이름, 회원 종류, 가입일, 탈퇴 시각, 등록했던 자녀 수만 남깁니다.
 //                     연락처와 출생 연월일은 남기지 않습니다. 관리자만 읽고 지웁니다.
 //   inquiries/{id}    회원이 남긴 문의. 활동 회원만 남기고(직원은 남길 수 없음), 본인과 관리자만 봅니다. 답변과 처리 상태는 관리자가 적습니다.
+//   staffNotices/{id}       관리자 공지사항(월간 회의 내용 등). 관리자 모두가 보고, 마스터만 올리고 고치고 지웁니다. 회원과 방문자는 못 봅니다.
+//   staffNoticePhotos/{id}  공지사항의 사진. 한 장이 문서 하나(줄인 JPEG 를 글자로). 관리자가 한 장씩 읽고, 마스터만 올리고 지웁니다.
 //   matches/{id}      시합. 관리자가 넣고 고칩니다. 시합 참가 권한을 받은 활동 회원이 '공개'인 시합만 봅니다.
 //   matchPosts/{id}   시합 소식. 관리자가 쓰고, 시합 참가 권한을 받은 활동 회원이 '공개' 글만 봅니다.
 //                     matchId 로 어느 시합의 소식인지 적습니다(시합을 정하지 않은 글은 matchId 가 없습니다).
@@ -126,6 +128,45 @@ service cloud.firestore {
         && validAdmin(request.resource.data);
       allow update: if isMaster() && email != me() && validAdmin(request.resource.data);
       allow delete: if isMaster() && email != me();
+    }
+
+    // ---------- 관리자 공지사항 (관리자끼리만 보는 글. 마스터만 올리고 고칩니다) ----------
+
+    function validStaffNotice(d) {
+      return d.keys().hasOnly(['title', 'meetingOn', 'summary', 'body', 'photoIds', 'createdAt', 'updatedAt', 'updatedBy', 'deletedAt', 'deletedBy'])
+        && d.keys().hasAll(['title', 'meetingOn', 'summary', 'body', 'photoIds', 'createdAt', 'updatedAt', 'updatedBy'])
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 120
+        && d.meetingOn is string && (d.meetingOn == '' || d.meetingOn.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))
+        && shortText(d, 'summary', 500)
+        && shortText(d, 'body', 20000)
+        && d.photoIds is list && d.photoIds.size() <= 10
+        && d.createdAt is timestamp
+        && validTrash(d)
+        && stamped(d);
+    }
+
+    match /staffNotices/{id} {
+      allow get, list: if isAdmin();
+      allow create: if isMaster() && id.matches('^[A-Za-z0-9]{20}$')
+        && validStaffNotice(request.resource.data) && request.resource.data.createdAt == request.time;
+      allow update: if isMaster()
+        && validStaffNotice(request.resource.data) && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isMaster();
+    }
+
+    // 공지사항의 사진: 한 장이 문서 하나입니다. 화면이 줄여서 만든 JPEG 를 글자로 넣습니다(문서 하나는 1MB 까지).
+    match /staffNoticePhotos/{id} {
+      allow get: if isAdmin();
+      allow create: if isMaster() && id.matches('^[A-Za-z0-9]{20}$')
+        && request.resource.data.keys().hasOnly(['noticeId', 'data', 'w', 'h', 'updatedAt', 'updatedBy'])
+        && request.resource.data.keys().hasAll(['noticeId', 'data', 'w', 'h', 'updatedAt', 'updatedBy'])
+        && request.resource.data.noticeId is string && request.resource.data.noticeId.matches('^[A-Za-z0-9]{20}$')
+        && request.resource.data.data is string && request.resource.data.data.size() <= 1000000
+        && request.resource.data.data[0:23] == 'data:image/jpeg;base64,'
+        && request.resource.data.w is int && request.resource.data.w > 0 && request.resource.data.w <= 4000
+        && request.resource.data.h is int && request.resource.data.h > 0 && request.resource.data.h <= 4000
+        && stamped(request.resource.data);
+      allow delete: if isMaster();
     }
 
     // ---------- 참가 의향 회신 ----------

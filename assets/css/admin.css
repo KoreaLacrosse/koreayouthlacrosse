@@ -109,6 +109,7 @@ body.adm{padding-bottom:0;background:#fff;--series:var(--blue);--pad:20px}
 .adm-col-date{white-space:nowrap}
 .adm-col-nowrap{white-space:nowrap}
 .adm-col-main{min-width:8.5em}
+@media (max-width:559px){.adm-col-roomy{display:none}}   /* 좁은 화면에서는 감추는 열(관리자 공지사항의 '올린 날') */
 .adm-col-name{min-width:5.5em}
 .adm-col-text{min-width:6em}
 .adm-col-wide{min-width:9.5em}
@@ -227,6 +228,28 @@ body.adm{padding-bottom:0;background:#fff;--series:var(--blue);--pad:20px}
 .adm-read__title{font-size:18px;font-weight:900;line-height:1.4;letter-spacing:-0.03em;overflow-wrap:anywhere}
 .adm-read__text{font-size:15.5px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
 .adm-read__label{margin-top:6px;font-size:13.5px;font-weight:900;color:var(--muted)}
+/* 관리자 공지사항: 글 보기, 올리는 창의 사진과 붙여 넣기 칸 */
+.adm-post{display:grid;gap:22px;max-width:46em;padding-top:20px;border-top:2px solid var(--ink)}
+.adm-post__sum{display:grid;gap:6px;padding:16px 18px;background:var(--tint);box-shadow:inset 4px 0 0 var(--ink)}
+.adm-post__label{font-size:13.5px;font-weight:900;color:var(--muted)}
+.adm-post__text{font-size:16px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}
+.adm-post__link{font-weight:700;text-underline-offset:3px;overflow-wrap:anywhere}
+.adm-post__photos{display:grid;gap:14px}
+.adm-post__photo img{max-width:100%;height:auto;border:1px solid var(--line)}   /* 작은 사진은 늘리지 않습니다 */
+.adm-back.adm-back--end{margin:22px 0 0}
+.adm-mark.adm-mark--new{background:var(--red);color:#fff}
+.adm-paste{padding:12px 14px;border:1.5px dashed var(--ink)}
+.adm-paste summary{font-weight:900;font-size:15px;cursor:pointer}
+.adm-paste[open] summary{margin-bottom:8px}
+.adm-paste textarea{margin-top:8px}
+.adm-paste__go{margin-top:10px;padding-left:6px}
+.adm-pics__pick{margin-top:6px}
+.adm-pics__file{max-width:100%;font-size:14.5px}
+.adm-pics__list{display:grid;gap:8px;margin-top:10px}
+.adm-pics__item{display:grid;grid-template-columns:64px minmax(0,1fr) auto;align-items:center;gap:12px}
+.adm-pics__thumb{width:64px;height:64px;background:var(--tint);overflow:hidden}
+.adm-pics__thumb img{width:100%;height:100%;object-fit:cover}
+.adm-pics__name{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .adm-read + .adm-meta{border-top:0;padding-top:0;margin-top:14px}
 .adm-meta + .adm-form{margin-top:20px}                                        /* 보기 창: 읽는 칸, 딸린 정보, 고치는 칸 사이를 띄웁니다 */
 .adm-raw summary{display:inline-block;min-height:40px;padding:8px 0;font-weight:700;font-size:15px;text-decoration:underline;text-underline-offset:4px;cursor:pointer}

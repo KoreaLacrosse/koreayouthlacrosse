@@ -30,6 +30,13 @@
  *   2. notifyCheck 함수를 실행합니다. DB 읽기를 확인하고 시험 메일 한 통을 보냅니다.
  *   3. installNotify 함수를 한 번 실행하면 그때부터 들어오는 새 회신을 10분마다 확인해 알려 줍니다. 끄려면 uninstallNotify 를 실행합니다.
  *   알림이 연달아 실패하면 하루에 한 번만 메일로 알리고 "백업 기록" 탭에 적습니다.
+ *
+ * 관리자 공지사항 알림 (2026-12-31 추가. 위의 새 회신 알림을 켜면 함께 돕니다)
+ *   관리자 화면의 '관리자 공지사항'에 새 글이 올라오면 10분 안에 관리자 명단(admins)의 모든 계정에게 메일을 보냅니다.
+ *   메일에는 제목, 회의 날짜, 요약, 글로 바로 가는 주소만 적습니다. 본문과 사진은 적지 않고 관리자 화면에서 봅니다.
+ *   받는 사람은 관리자 화면의 '관리자' 메뉴에 있는 계정들이라 따로 적어 둘 주소가 없습니다(받는 사람끼리는 서로의 주소가 보이지 않게 한 통씩 보냅니다).
+ *   이미 알림을 쓰고 있었다면 이 코드로 바꿔 붙여 넣고 저장한 뒤 installNotify 를 한 번 더 실행합니다. 그때부터 올라오는 글만 알립니다.
+ *   공지사항의 사진(staffNoticePhotos)은 용량이 커서 백업에서 뺍니다. 사진 원본은 올린 사람이 따로 보관합니다.
  */
 
 var PROJECT_ID = 'kyla-homepage';
@@ -52,6 +59,11 @@ var NOTIFY_WATCH = [
   { collection: 'intlReplies', label: '국제교류 회신', time: 'submittedAt', page: 'intl' }
   // , { collection: 'inquiries', label: '회원 문의', time: 'createdAt', page: 'inquiries' }
 ];
+// 관리자 공지사항: 새 글을 관리자 모두에게 알립니다(받는 사람은 admins 컬렉션의 문서 ID = 구글 계정 이메일).
+var NOTICE_WATCH = { collection: 'staffNotices', label: '관리자 공지사항', time: 'createdAt', page: 'notices' };
+var NOTICE_MAX_TO = 50;                 // 한 글에 메일을 보낼 최대 인원(구글의 하루 발송 한도 안에서)
+// 백업에서 빼는 컬렉션(공지사항의 사진: 한 장이 1MB 가까이 되어 매일 쌓기에는 큽니다)
+var BACKUP_SKIP = ['staffNoticePhotos'];
 var INTENT_NAMES = { active: '적극 검토', internal: '내부 협의 후 결정', undecided: '미정', unable: '현재 참가 어려움' };
 
 /** 설치 점검. 열쇠 → 구글 인증 → DB 읽기를 차례로 확인해 실행 로그에 적습니다. 아무것도 쓰지 않고 메일도 보내지 않습니다. */
@@ -74,7 +86,7 @@ function backup() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   try {
     var token = accessToken_();
-    var names = listCollections_(token);
+    var names = listCollections_(token).filter(function (n) { return BACKUP_SKIP.indexOf(n) < 0; });
     var all = {}, counts = [];
     names.forEach(function (name) {
       var docs = listDocuments_(token, name);
@@ -122,6 +134,9 @@ function notifyCheck() {
     var docs = since ? newDocs_(token, w, since) : [];
     lines.push(w.label + ': ' + (since ? '마지막으로 확인한 뒤 새 글 ' + docs.length + '건' : '아직 지켜보지 않음(installNotify 를 실행하면 그때부터 지켜봅니다)'));
   });
+  var nsince = props.getProperty(sinceName_(NOTICE_WATCH)) || '';
+  lines.push(NOTICE_WATCH.label + ': ' + (nsince ? '마지막으로 확인한 뒤 새 글 ' + newDocs_(token, NOTICE_WATCH, nsince).length + '건' : '아직 지켜보지 않음(installNotify 를 실행하면 그때부터 지켜봅니다)')
+    + ', 받는 관리자 ' + adminEmails_(token).length + '명');
   Logger.log('2/3 DB 를 읽었습니다. ' + lines.join(' / '));
   MailApp.sendEmail(to, '[KYLA] 새 회신 알림 시험 메일',
     '시험 메일입니다. 이 메일이 보이면 알림을 받을 준비가 된 것입니다.\n\n' + lines.join('\n') + '\n\n' +
@@ -146,11 +161,12 @@ function notify() {
     if (found.length) MailApp.sendEmail(notifyTo_(), notifySubject_(found), notifyBody_(found));
     // 메일을 보낸 뒤에만 기준 시각을 옮깁니다. 보내지 못하면 다음에 다시 알립니다.
     Object.keys(next).forEach(function (k) { props.setProperty(k, next[k]); });
+    var notices = notifyNotices_(token, props);            // 관리자 공지사항의 새 글(회신 알림과 따로 보냅니다)
     if (props.getProperty('NOTIFY_FAILED')) {
       props.deleteProperty('NOTIFY_FAILED');
       try { log_(SpreadsheetApp.getActiveSpreadsheet(), '알림 복구', '새 회신 알림이 다시 돌고 있습니다.'); } catch (e) { /* 기록은 못 해도 됩니다 */ }
     }
-    return found.map(function (f) { return f.watch.label + ' ' + f.docs.length + '건'; }).join(', ') || '새 글 없음';
+    return found.map(function (f) { return f.watch.label + ' ' + f.docs.length + '건'; }).concat(notices ? [notices] : []).join(', ') || '새 글 없음';
   } catch (err) {
     return notifyFailed_(err);
   }
@@ -161,7 +177,7 @@ function installNotify() {
   var to = notifyTo_();                                   // 주소가 이상하면 여기서 멈춥니다
   uninstallNotify();
   var props = PropertiesService.getScriptProperties(), now = new Date().toISOString();
-  NOTIFY_WATCH.forEach(function (w) { if (!props.getProperty(sinceName_(w))) props.setProperty(sinceName_(w), now); });
+  NOTIFY_WATCH.concat([NOTICE_WATCH]).forEach(function (w) { if (!props.getProperty(sinceName_(w))) props.setProperty(sinceName_(w), now); });
   props.deleteProperty('NOTIFY_FAILED');
   ScriptApp.newTrigger('notify').timeBased().everyMinutes(NOTIFY_EVERY).create();
   log_(SpreadsheetApp.getActiveSpreadsheet(), '알림 예약', NOTIFY_EVERY + '분마다 새 회신을 확인해 ' + to + ' 로 알립니다.');
@@ -198,6 +214,50 @@ function newDocs_(token, w, since) {
     limit: 50
   } });
   return (Array.isArray(body) ? body : []).map(function (r) { return r && r.document; }).filter(function (d) { return d && d.fields; });
+}
+
+/* ---------- 관리자 공지사항 알림 ---------- */
+
+// 관리자 명단의 이메일들(admins 컬렉션의 문서 ID). 메일 주소 모양인 것만 씁니다.
+function adminEmails_(token) {
+  return listDocuments_(token, 'admins').map(function (d) { return String(d.name || '').split('/').pop().toLowerCase(); })
+    .filter(function (x, i, all) { return /^[^@\s,;<>"']+@[^@\s,;<>"']+\.[^@\s,;<>"']+$/.test(x) && all.indexOf(x) === i; })
+    .slice(0, NOTICE_MAX_TO);
+}
+
+// 새 공지사항을 관리자 모두에게 알립니다. 보낸 글까지 기준 시각을 옮겨, 중간에 멈춰도 같은 글을 다시 보내지 않습니다.
+function notifyNotices_(token, props) {
+  var name = sinceName_(NOTICE_WATCH), since = props.getProperty(name);
+  if (!since) { props.setProperty(name, new Date().toISOString()); return ''; }      // 처음에는 지금부터 지켜봅니다
+  var docs = newDocs_(token, NOTICE_WATCH, since);
+  if (!docs.length) return '';
+  var to = adminEmails_(token), sent = 0;
+  docs.forEach(function (d) {
+    var at = timeOf_(d, NOTICE_WATCH.time), x = d.fields || {};
+    if (!x.deletedAt && to.length) {                       // 휴지통에 있는 글은 알리지 않습니다
+      var mail = noticeMail_(d);
+      to.forEach(function (addr) { MailApp.sendEmail(addr, mail.subject, mail.body); });
+      sent++;
+    }
+    if (at) props.setProperty(name, at);
+  });
+  return sent ? NOTICE_WATCH.label + ' ' + sent + '건을 관리자 ' + to.length + '명에게' : '';
+}
+
+// 메일 한 통: 제목, 회의 날짜, 요약, 바로 가는 주소. 본문과 사진은 적지 않습니다.
+function noticeMail_(doc) {
+  var x = doc.fields || {}, get = function (k) { var v = plain_(x[k]); return v === null || v === undefined ? '' : String(v); };
+  var id = String(doc.name || '').split('/').pop(), title = short_(get('title') || '(제목 없음)', 100);
+  var day = /^\d{4}-\d{2}-\d{2}$/.test(get('meetingOn')) ? get('meetingOn').replace(/-/g, '.') : '';
+  var summary = get('summary').replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  if (summary.length > 600) summary = summary.slice(0, 600) + '…';
+  var out = ['관리자 공지사항에 새 글이 올라왔습니다.', '', '제목: ' + title];
+  if (day) out.push('회의 날짜: ' + day);
+  if (summary) out.push('', '요약', summary);
+  out.push('', '글 보기: ' + ADMIN_URL + '#' + NOTICE_WATCH.page + '-' + id, '',
+    '본문과 사진은 관리자 화면에서 볼 수 있습니다. 관리자로 등록된 구글 계정으로 로그인해 주세요.',
+    '이 메일은 KYLA 관리자 명단에 있는 분들께 자동으로 보냅니다.');
+  return { subject: '[KYLA] 관리자 공지사항: ' + title, body: out.join('\n') };
 }
 
 function timeOf_(doc, field) {
